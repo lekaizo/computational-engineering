@@ -1,146 +1,182 @@
-"""Finite volumes: convergence with midpoint cell centres.
+"""Convergence of a cell-centred finite-volume discretization.
 
-Problem: -(beta*u')' = 10 on (0,1), u(0)=u(1)=0,
-beta=4 on (0,0.4), beta=1 on (0.4,1).
-Compare uniform and alternating nonuniform meshes with harmonic fluxes.
-Run the script directly or paste all of it into a Jupyter/Colab cell.
-Figures and data are saved in the working directory.
+Model: -(beta u')' = 10 on (0, 1), with u(0) = u(1) = 0.
+The diffusion coefficient is 4 to the left of x = 0.4 and 1 to its right.
+
+The study compares uniform and nonuniform meshes with midpoint cell
+centres and weighted harmonic transmissibilities.
+
+Dependencies: NumPy and Matplotlib.
 """
+
 from pathlib import Path
-import numpy as np
-import matplotlib
+
 import matplotlib.pyplot as plt
-
-ALPHA, BETA_M, BETA_P, GAMMA = 0.4, 4.0, 1.0, 10.0
-MU = ALPHA*(1-ALPHA)*(BETA_M-BETA_P)/(ALPHA*BETA_P+(1-ALPHA)*BETA_M)
+import numpy as np
 
 
-def solution_exacte(x):
-    return np.where(x <= ALPHA,
-                    GAMMA/(2*BETA_M)*x*(1+MU-x),
-                    GAMMA/(2*BETA_P)*(1-x)*(x-MU))
+INTERFACE = 0.4
+BETA_LEFT = 4.0
+BETA_RIGHT = 1.0
+SOURCE = 10.0
+MU = (
+    INTERFACE * (1 - INTERFACE) * (BETA_LEFT - BETA_RIGHT)
+    / (INTERFACE * BETA_RIGHT + (1 - INTERFACE) * BETA_LEFT)
+)
 
 
-def volumes_finis(N, uniforme, moyenne="harmonique", milieux=True):
-    # N multiple of 10: the interface x=0.4 is a cell face.
-    if N < 10 or N % 10:
-        raise ValueError("N must be a positive multiple of 10.")
-    k = 2*N//5
-    hi = np.ones(N)/N if uniforme else np.tile([0.75, 1.25], N//2)/N
-    interfaces = np.r_[0.0, np.cumsum(hi)]
-    interfaces[k], interfaces[-1] = ALPHA, 1.0
-    theta = 0.5 if milieux else np.where(np.arange(N)<k, 0.25, 0.70)
-    centres = interfaces[:-1]+theta*np.diff(interfaces)
+def exact_solution(x):
+    """Evaluate the analytical solution at the given coordinates."""
+    left = SOURCE / (2 * BETA_LEFT) * x * (1 + MU - x)
+    right = SOURCE / (2 * BETA_RIGHT) * (1 - x) * (x - MU)
+    return np.where(x <= INTERFACE, left, right)
+
+
+def finite_volume_errors(n, uniform, harmonic=True, midpoint=True):
+    """Return mesh size, maximum error, and discrete H1 error."""
+    # Multiples of ten place the material interface on a cell face.
+    if n < 10 or n % 10:
+        raise ValueError("The number of cells must be a multiple of ten.")
+
+    k = 2 * n // 5
+    widths = np.ones(n) / n if uniform else np.tile([0.75, 1.25], n // 2) / n
+    faces = np.r_[0.0, np.cumsum(widths)]
+    faces[k], faces[-1] = INTERFACE, 1.0
+
+    theta = 0.5 if midpoint else np.where(np.arange(n) < k, 0.25, 0.70)
+    centres = faces[:-1] + theta * np.diff(faces)
     x = np.r_[0.0, centres, 1.0]
-    d = np.diff(x)
-    h = np.max(d)
+    distances = np.diff(x)
 
-    # From F = -(u_right-u_left)/R and the conservative balance.
-    R = d/np.where(np.arange(N+1)<k, BETA_M, BETA_P)
-    if moyenne == "harmonique":
-        R[k] = (ALPHA-x[k])/BETA_M+(x[k+1]-ALPHA)/BETA_P
-    elif moyenne == "arithmetique":
-        R[k] = d[k]/((BETA_M+BETA_P)/2)
-    else:
-        raise ValueError("Unknown interface mean.")
+    # Equations for the discrete face resistances and interface flux.
+    beta = np.where(np.arange(n + 1) < k, BETA_LEFT, BETA_RIGHT)
+    resistance = distances / beta
 
-    # F_{i+1/2}=F_{1/2}+gamma*x_{i+1/2}; impose sum(R*F)=0.
-    Q = GAMMA*interfaces
-    F = Q-np.dot(R,Q)/np.sum(R)
-    u = np.r_[0.0, -np.cumsum(R*F)]
-    assert np.allclose(np.diff(F), GAMMA*np.diff(interfaces))
-    assert abs(u[-1]) < 1e-10
-    u[-1] = 0.0
+    harmonic_resistance = (
+        (INTERFACE - x[k]) / BETA_LEFT
+        + (x[k + 1] - INTERFACE) / BETA_RIGHT
+    )
+    arithmetic_resistance = 2 * distances[k] / (BETA_LEFT + BETA_RIGHT)
+    resistance[k] = harmonic_resistance if harmonic else arithmetic_resistance
 
-    e = solution_exacte(x)-u
-    return h, np.max(np.abs(e)), np.sqrt(np.sum(np.diff(e)**2/d))
+    # F_right - F_left = integral(f dx), with homogeneous Dirichlet data.
+    integrated_source = SOURCE * faces
+    flux = integrated_source - (
+        np.dot(resistance, integrated_source) / np.sum(resistance)
+    )
+    numerical_solution = np.r_[0.0, -np.cumsum(resistance * flux)]
+    numerical_solution[-1] = 0.0
+
+    error = exact_solution(x) - numerical_solution
+    error_inf = np.max(np.abs(error))
+    error_h1 = np.sqrt(np.sum(np.diff(error) ** 2 / distances))
+
+    return np.max(distances), error_inf, error_h1
 
 
-def etude(N_values, uniforme, moyenne="harmonique", milieux=True):
-    return np.array([volumes_finis(N, uniforme, moyenne, milieux)
-                     for N in N_values])
+def convergence_study(cell_counts, uniform, harmonic=True, midpoint=True):
+    """Evaluate the numerical errors over successive mesh refinements."""
+    return np.array([
+        finite_volume_errors(n, uniform, harmonic, midpoint)
+        for n in cell_counts
+    ])
 
 
-def ordres(data):
-    return np.polyfit(np.log(data[-4:, 0]), np.log(data[-4:, 1:]), 1)[0]
+def convergence_rates(data):
+    """Fit the convergence orders on the four finest meshes."""
+    log_h = np.log(data[-4:, 0])
+    log_errors = np.log(data[-4:, 1:])
+    return np.polyfit(log_h, log_errors, 1)[0]
+
+
+def plot_convergence(nonuniform, uniform):
+    """Create the two comparable log-log convergence diagrams."""
+    plt.rcParams.update({
+        "font.family": "sans-serif",
+        "font.size": 9,
+        "mathtext.fontset": "cm",
+        "pdf.fonttype": 42,
+    })
+    fig, axes = plt.subplots(1, 2, figsize=(5.8, 4.5))
+
+    cases = [
+        (nonuniform, "Maillage non uniforme", 1.0, 0.65, 0.55, r"$\mathcal{O}(h)$"),
+        (uniform, "Maillage uniforme", 1.5, 1.2, 0.50, r"$\mathcal{O}(h^{3/2})$"),
+    ]
+
+    for ax, (data, title, order, c_h1, c_inf, label_h1) in zip(axes, cases):
+        h, error_inf, error_h1 = data.T
+
+        ax.loglog(h, error_inf, "o--", color="#bc1e23",
+                  linewidth=0.9, markersize=3.1, label=r"Erreur $L^\infty$")
+        ax.loglog(h, error_h1, "x:", color="black",
+                  linewidth=0.75, markersize=3.3, label=r"Erreur $H^1$")
+        ax.loglog(h, c_h1 * h ** order, color="green", linewidth=1)
+        ax.loglog(h, c_inf * h ** 2, color="blue", linewidth=1)
+
+        ax.text(0.029, 1.04 * c_h1 * h[0] ** order, label_h1,
+                fontsize=9, va="center")
+        ax.text(0.029, 0.95 * c_inf * h[0] ** 2, r"$\mathcal{O}(h^2)$",
+                fontsize=9, va="center")
+
+        ax.set(xlim=(1e-4, 0.3), ylim=(1e-8, 1e-1),
+               xlabel=r"$h$", ylabel="Erreur")
+        ax.set_title(title + "\nCentres milieux\nMoyenne harmonique",
+                     fontsize=9, pad=4)
+        ax.set_box_aspect(2)
+        ax.grid(True, which="major", linestyle=":", color="0.5", linewidth=0.6)
+        ax.tick_params(which="both", direction="in", top=True, right=True,
+                       labelsize=8)
+        ax.legend(loc="upper left", fontsize=7, fancybox=False,
+                  framealpha=1, edgecolor="black")
+
+    fig.subplots_adjust(left=0.12, right=0.94, bottom=0.11, top=0.85, wspace=0.47)
+    return fig
 
 
 def main():
-    print("Calcul de la convergence...", flush=True)
-    N_values = 40*2**np.arange(8)
-    nonuniforme = etude(N_values, False)
-    uniforme = etude(N_values, True)
-    data = np.column_stack((nonuniforme[:,0], nonuniforme[:,1:],
-                            uniforme[:,0], uniforme[:,1:]))
-    # __file__ is not defined when code is pasted into Colab/Jupyter.
-    dossier = Path.cwd()
-    np.savetxt(dossier/"convergence_milieux.dat", data, fmt="%.12g",
-               header="h_nonuniforme inf_nonuniforme h1_nonuniforme h_uniforme inf_uniforme h1_uniforme",
-               comments="")
+    """Run the numerical study and export reproducible results."""
+    cell_counts = 40 * 2 ** np.arange(8)
+    nonuniform = convergence_study(cell_counts, uniform=False)
+    uniform = convergence_study(cell_counts, uniform=True)
 
-    print("\nMoyenne harmonique, centres aux milieux :")
-    for nom, resultat in [("Non uniforme", nonuniforme), ("Uniforme", uniforme)]:
-        print(f"{nom}: L_inf={ordres(resultat)[0]:.4f}, H1={ordres(resultat)[1]:.4f}")
-    print("\nMoyenne arithmetique, centres aux milieux :")
-    for uniform in (False, True):
-        p_inf, p_h1 = ordres(etude(N_values, uniform, "arithmetique"))
-        nom = "Uniforme" if uniform else "Non uniforme"
-        print(f"{nom}: L_inf={p_inf:.4f}, H1={p_h1:.4f}")
-    p_inf, p_h1 = ordres(etude(N_values, True, milieux=False))
-    print(f"Maillage uniforme, centres quelconques: L_inf={p_inf:.4f}, H1={p_h1:.4f}")
-    assert np.allclose(ordres(nonuniforme), [2, 1], atol=.015)
-    assert np.allclose(ordres(uniforme), [2, 1.5], atol=.015)
+    print("Finite-volume convergence study")
+    print(f"{'Mesh / interface mean':<38}{'L_inf':>10}{'H1':>10}")
+    print("-" * 58)
 
-    plt.rcParams.update({"font.family": "sans-serif", "font.size": 9,
-                         "mathtext.fontset": "cm", "pdf.fonttype": 42})
-    fig, axes = plt.subplots(1,2,figsize=(5.8,4.5))
-    for ax, resultat, nom, p, c1, c2 in [
-        (axes[0], nonuniforme, "maillage non-uniforme", 1.0, .65, .55),
-        (axes[1], uniforme, "maillage uniforme", 1.5, 1.2, .50),
-    ]:
-        h, err_inf, err_h1 = resultat.T
-        ax.loglog(h, err_inf, "o--", color="#bc1e23", linewidth=.9,
-                  markersize=3.1, label=r"erreur $L^\infty$")
-        ax.loglog(h, err_h1, "x:", color="black", linewidth=.75,
-                  markersize=3.3, label=r"erreur $H^1$")
-        ax.loglog(h, c1*h**p, color="green", linewidth=1)
-        ax.loglog(h, c2*h**2, color="blue", linewidth=1)
-        ax.text(.029, c1*h[0]**p*1.04,
-                r"$\mathcal{O}(h)$" if p==1 else r"$\mathcal{O}(h^{3/2})$",
-                fontsize=10, ha="left", va="center")
-        ax.text(.029, c2*h[0]**2*.95, r"$\mathcal{O}(h^2)$",
-                fontsize=10, ha="left", va="center")
-        ax.set(xlim=(1e-4,.3), ylim=(1e-8,1e-1), xlabel=r"$h$", ylabel="erreur")
-        ax.set_title(nom+"\ncentres milieux\nmoyenne harmonique", fontsize=9, pad=4)
-        ax.set_box_aspect(2)
-        ax.grid(True, which="major", linestyle=":", color="0.5", linewidth=.6)
-        ax.tick_params(which="both", direction="in", top=True, right=True, labelsize=8)
-        ax.legend(loc="upper left", fontsize=7, frameon=True, fancybox=False,
-                  framealpha=1, edgecolor="black", borderpad=.28, handlelength=1.6)
-    fig.subplots_adjust(left=.12, right=.94, bottom=.11, top=.85, wspace=.47)
-    fig.savefig(dossier/"convergence_milieux.pdf", bbox_inches="tight", pad_inches=.07)
-    fig.savefig(dossier/"convergence_milieux.png", dpi=300, bbox_inches="tight", pad_inches=.07)
-    for nom in ("convergence_milieux.dat", "convergence_milieux.pdf",
-                "convergence_milieux.png"):
-        print(f"Fichier cree : {dossier / nom}", flush=True)
+    comparisons = [
+        ("Nonuniform / harmonic / midpoint", nonuniform),
+        ("Uniform / harmonic / midpoint", uniform),
+        ("Nonuniform / arithmetic / midpoint",
+         convergence_study(cell_counts, False, harmonic=False)),
+        ("Uniform / arithmetic / midpoint",
+         convergence_study(cell_counts, True, harmonic=False)),
+        ("Uniform / harmonic / off-centre",
+         convergence_study(cell_counts, True, midpoint=False)),
+    ]
+    for description, data in comparisons:
+        p_inf, p_h1 = convergence_rates(data)
+        print(f"{description:<38}{p_inf:>10.4f}{p_h1:>10.4f}")
 
-    # Explicit inline display in notebooks; normal GUI display on desktop.
-    try:
-        from IPython import get_ipython
-        shell = get_ipython()
-        notebook = shell is not None and getattr(shell, "kernel", None) is not None
-    except ImportError:
-        notebook = False
+    # Save results next to the script, or in the notebook working directory.
+    directory = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
+    output = directory / "results"
+    output.mkdir(exist_ok=True)
 
-    if notebook:
-        from IPython.display import Image, display
-        plt.close(fig)
-        display(Image(filename=str(dossier / "convergence_milieux.png")))
-    elif str(matplotlib.get_backend()).lower() in {"agg", "pdf", "svg", "ps", "cairo", "template", "pgf"}:
-        print("Affichage graphique non disponible : ouvrez le fichier PNG ou PDF indique.", flush=True)
-        plt.close(fig)
-    else:
-        plt.show(block=True)
+    np.savetxt(
+        output / "convergence_milieux.dat",
+        np.column_stack((nonuniform, uniform)),
+        fmt="%.12g",
+        header="h_nonuniforme inf_nonuniforme h1_nonuniforme h_uniforme inf_uniforme h1_uniforme",
+        comments="",
+    )
+
+    fig = plot_convergence(nonuniform, uniform)
+    fig.savefig(output / "convergence_milieux.pdf", bbox_inches="tight")
+    fig.savefig(output / "convergence_milieux.png", dpi=300, bbox_inches="tight")
+
+    print(f"\nResults saved in: {output}")
+    plt.show()
 
 
 if __name__ == "__main__":

@@ -40,25 +40,77 @@ def publish(fig, name):
     plt.show()
     plt.close(fig)
 
-fig, ax = plt.subplots(figsize=(9.0, 3.0), layout="constrained")
-ax.add_patch(Rectangle((0,-C), L,H, facecolor="#EEF3F8", edgecolor="black", lw=1.3))
-ax.plot([0,0],[-C,C], color=BLUE, lw=2.5)
-ax.plot([0,L],[0,0], color=".6", ls="--", lw=.7)
-for y in np.linspace(-.4,.4,5):
-    length = .17*(1-(y/C)**2)
-    ax.annotate("", xy=(L+.12,y-length/2), xytext=(L+.12,y+length/2),
-                arrowprops=dict(arrowstyle="-|>", color=BLUE, lw=1.4))
-ax.text(-.06,.76,r"$\Gamma_D:\ \mathbf{u}=\mathbf{g}$",ha="left",color=BLUE)
-ax.text(2,.70,r"$\Gamma_N^+:\ \boldsymbol{\sigma}\mathbf{n}=\mathbf{0}$",ha="center")
-ax.text(2,-.75,r"$\Gamma_N^-:\ \boldsymbol{\sigma}\mathbf{n}=\mathbf{0}$",ha="center")
-ax.text(4.36,0,r"$\Gamma_R:\ \mathbf{p}(y)$",ha="left",va="center",color=BLUE)
-ax.annotate("",(4,-1.00),(0,-1.00),arrowprops=dict(arrowstyle="<->",lw=.9))
-ax.text(2,-1.06,r"$L$",ha="center",va="top")
-ax.annotate("",(-.33,C),(-.33,-C),arrowprops=dict(arrowstyle="<->",lw=.9))
-ax.text(-.39,0,r"$H$",ha="right",va="center")
-ax.text(2,.10,r"$\Omega$",ha="center")
-ax.set(xlim=(-.68,5.45),ylim=(-1.24,1.0),aspect="equal")
+fig,ax=plt.subplots(figsize=(6.30,2.45))
+fig.subplots_adjust(left=.015,right=.985,bottom=.025,top=.975)
+ax.set(xlim=(-1.00,6.42),ylim=(-1.29,1.20),aspect="equal")
 ax.axis("off")
+edge="#171717"
+dim="#555555"
+fs=9.5
+def arrow(a,b,color=edge,lw=.8,style="-|>"):
+    ax.annotate("",xy=b,xytext=a,
+                arrowprops=dict(arrowstyle=style,color=color,lw=lw,
+                                mutation_scale=10,shrinkA=0,shrinkB=0),
+                annotation_clip=False)
+def label(x,y,text,**kw):
+    ax.text(x,y,text,fontsize=fs,**kw)
+
+# Geometry, origin and coordinate directions.
+ax.add_patch(Rectangle((0,-C),L,H,facecolor="#F7F7F7",
+                       edgecolor=edge,lw=1.05,zorder=0))
+ax.plot([0,L],[0,0],color=".68",ls=(0,(5,3)),lw=.65,zorder=1)
+ax.plot([0,0],[-C,C],color=BLUE,lw=1.6)
+ax.plot([0,0],[C,.86],color=BLUE,lw=.6)
+arrow((0,0),(.68,0))
+arrow((0,0),(0,.34))
+label(.05,-.11,r"$O$")
+label(.73,.04,r"$x$")
+label(.045,.36,r"$y$")
+label(2,.13,r"$\Omega$",ha="center",va="center")
+label(2,-.20,r"$E,\nu$",ha="center",va="center")
+
+# Boundary data and outward normals.
+label(.04,.96,r"$\Gamma_D:\quad\vec{u}=\vec{g}(y)$",color=BLUE,ha="left")
+label(2.0,.76,r"$\Gamma_N^+:\quad\sigma\vec{n}=\vec{0}$",ha="center")
+label(2.0,-.78,r"$\Gamma_N^-:\quad\sigma\vec{n}=\vec{0}$",ha="center")
+label(L,.96,r"$\Gamma_R$",ha="center")
+n_x=3.30
+arrow((n_x,C),(n_x,.82)); label(n_x+.055,.82,r"$\vec{n}^{+}$",va="center")
+arrow((n_x,-C),(n_x,-.82)); label(n_x+.055,-.82,r"$\vec{n}^{-}$",va="center")
+arrow((L,C-.04),(L+.34,C-.04))
+label(L+.27,C+.08,r"$\vec{n}_R$",ha="center")
+# Downward traction, with separated arrows and a common line of action.
+for y0 in np.linspace(-.36,.36,5):
+    length=.13*(1-(y0/C)**2)
+    arrow((L+.055,y0+length/2),(L+.055,y0-length/2),BLUE,.85)
+label(L+.10,-.68,r"$\sigma\vec{n}_R=\vec{p}(y)$",ha="left")
+
+# Dimension lines with extension lines.
+for yy in [-C,C]:
+    ax.plot([-.66,-.07],[yy,yy],color=dim,lw=.55)
+arrow((-.57,-C),(-.57,C),dim,.65,"<->")
+label(-.66,0,r"$H=2c$",ha="right",va="center")
+for xx in [0,L]:
+    ax.plot([xx,xx],[-C-.07,-1.17],color=dim,lw=.55)
+arrow((0,-1.08),(L,-1.08),dim,.65,"<->")
+label(L/2,-1.13,r"$L$",ha="center",va="top")
+
+# Magnitude of the imposed parabolic traction, in a separate local diagram.
+x0=4.99
+qwidth=.64
+yplot=np.linspace(-C,C,301)
+q=x0+qwidth*(1-(yplot/C)**2)
+ax.fill_betweenx(yplot,x0,q,color=BLUE,alpha=.09,zorder=0)
+ax.plot(q,yplot,color=BLUE,lw=1.15)
+arrow((x0,-C-.11),(x0,C+.18))
+arrow((x0,0),(x0+qwidth+.21,0))
+label(x0,C+.24,r"$y$",ha="center")
+label(x0-.045,C,r"$c$",ha="right",va="center")
+label(x0-.045,-C,r"$-c$",ha="right",va="center")
+label(x0+qwidth+.25,0,r"$|p_y|$",va="center")
+ax.plot([x0+qwidth,x0+qwidth],[0,-.15],color=".5",lw=.5)
+label(x0+qwidth,-.20,r"$\frac{Pc^2}{2I}$",ha="center",va="top")
+label(x0+.17,-.94,r"$|p_y(y)|=\frac{P}{2I}(c^2-y^2)$",ha="center")
 publish(fig,"01_geometry")
 
 def exact(x, y):
@@ -180,7 +232,7 @@ for r in results:
 h=np.array([r["h"] for r in results])
 e0=np.array([r["l2"] for r in results])
 e1=np.array([r["h1"] for r in results])
-fig, ax=plt.subplots(figsize=(6.4,4.6),layout="constrained")
+fig, ax=plt.subplots(figsize=(4.55,3.45),layout="constrained")
 ax.loglog(h,e0,"o--",mfc="white",mec=RED,color=RED,lw=1.4,label=r"$E_0\ (\mathrm{m}^2)$")
 ax.loglog(h,e1,"s:",mfc="white",mec="black",color="black",lw=1.4,label=r"$E_1\ (\mathrm{m})$")
 ax.loglog(h,1.2e-3*h,color="#29763B",lw=1.1,label=r"$\mathcal{O}(h)$")
@@ -209,14 +261,16 @@ def map_field(fig,ax,values,cmap,norm,label,ticks=None,xlabel=True):
     im=ax.imshow(values,extent=extent,origin="lower",interpolation="nearest",
                  cmap=cmap,norm=norm,aspect="equal",rasterized=True)
     domain(ax,xlabel)
-    cb=fig.colorbar(im,ax=ax,fraction=.033,pad=.025,ticks=ticks)
+    cax=ax.inset_axes([1.025,0,.020,1])
+    cb=fig.colorbar(im,cax=cax,ticks=ticks)
     cb.set_label(label)
     cb.ax.tick_params(direction="out")
     return im
 
 ux,uy=U*1e3
 uabs=np.abs(ux).max()
-fig,axs=plt.subplots(2,1,figsize=(9.0,5.1),layout="constrained")
+fig,axs=plt.subplots(2,1,figsize=(6.05,3.40))
+fig.subplots_adjust(left=.105,right=.86,top=.90,bottom=.13,hspace=.43)
 map_field(fig,axs[0],ux,"RdBu_r",TwoSlopeNorm(0,vmin=-uabs,vmax=uabs),
           r"$u_x$ (mm)",xlabel=False)
 map_field(fig,axs[1],uy,"viridis",Normalize(vmin=min(-1.35,uy.min()),vmax=0),r"$u_y$ (mm)")
@@ -226,7 +280,7 @@ publish(fig,"03_displacements")
 
 factor=100
 xd,yd=X+factor*U[0],Y+factor*U[1]
-fig,ax=plt.subplots(figsize=(9.0,3.4),layout="constrained")
+fig,ax=plt.subplots(figsize=(6.05,2.35),layout="constrained")
 ax.plot([0,L,L,0,0],[-C,-C,C,C,-C],color=GRAY,ls="--",lw=1,
         label="Contour initial")
 for j in np.unique(np.r_[np.arange(0,m["ny"],4),m["ny"]-1]):
@@ -244,7 +298,7 @@ x=X[j]
 yy=Y[j,0]
 xx=np.linspace(x[0],x[-1],300)
 ix=np.arange(0,m["nx"],max(1,m["nx"]//24))
-fig,axs=plt.subplots(1,2,figsize=(9.2,3.7),layout="constrained")
+fig,axs=plt.subplots(1,2,figsize=(6.05,2.65),layout="constrained")
 axs[0].plot(xx,1e3*exact(xx,yy)[1],color="black",lw=1.4,label="Analytique")
 axs[0].plot(x[ix],1e3*U[1,j,ix],"o",ms=4,mfc="white",mec=BLUE,label="Volumes finis")
 axs[0].set(ylabel=r"$u_y$ (mm)",title="(a) Comparaison")
@@ -266,7 +320,8 @@ def von_mises(s):
 num,ref=von_mises(S)/1e6,von_mises(Se)/1e6
 delta=1e3*(num-ref)
 vmax=max(1.,np.ceil(np.abs(delta).max()))
-fig,axs=plt.subplots(3,1,figsize=(9.0,7.0),layout="constrained")
+fig,axs=plt.subplots(3,1,figsize=(6.05,4.85))
+fig.subplots_adjust(left=.105,right=.86,top=.94,bottom=.095,hspace=.43)
 map_field(fig,axs[0],num,"magma",Normalize(0,24),r"$\sigma_{\mathrm{VM}}$ (MPa)",ticks=[0,4,8,12,16,20,24],xlabel=False)
 map_field(fig,axs[1],ref,"magma",Normalize(0,24),r"$\sigma_{\mathrm{VM}}$ (MPa)",ticks=[0,4,8,12,16,20,24],xlabel=False)
 map_field(fig,axs[2],delta,"RdBu_r",TwoSlopeNorm(0,vmin=-vmax,vmax=vmax),r"$\Delta\sigma_{\mathrm{VM}}$ (kPa)")

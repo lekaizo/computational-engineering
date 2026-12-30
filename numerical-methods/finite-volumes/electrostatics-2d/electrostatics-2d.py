@@ -155,31 +155,47 @@ def geometry():
 
 
 def stencil():
-    fig, ax=plt.subplots(figsize=(5.4,3.2))
-    ax.set_aspect("equal"); ax.axis("off")
-    for i in range(4):
-        for j in range(3):
-            ax.add_patch(Rectangle((i,j),1,1,fill=False,ec=".76",lw=.6))
-    ax.add_patch(Rectangle((1,1),2,1,fill=False,ec="black",lw=1.3))
-    ax.plot([2,2],[1,2],color="black",lw=1.5)
-    ax.plot([1.5,2.5],[1.5,1.5],ls="--",lw=.9,color=".35")
-    ax.plot([1.5,2.5],[1.5,1.5],"ko",ms=4)
-    ax.text(1.14,1.88,"$K$",ha="left",va="top")
-    ax.text(2.86,1.88,"$L$",ha="right",va="top")
-    ax.text(2,2.10,r"$e=(K|L)$",ha="center",va="bottom")
-    for x,label in ((1.5,r"$\vec{x}_K$"),(2.5,r"$\vec{x}_L$")):
-        ax.text(x,1.29,label,ha="center",va="top")
-    ax.annotate("",(2.78,1.70),(2,1.70),arrowprops=dict(arrowstyle="->",lw=1))
-    ax.text(3.02,1.70,r"$\vec{n}_{K,e}$",ha="left",va="center")
-    ax.plot([2,2.08,2.08],[1.60,1.60,1.5],color="black",lw=.6)
-    for x in (1,2): ax.plot([x,x],[0,-.30],color=".6",lw=.6)
-    for y in (1,2): ax.plot([-.31,0],[y,y],color=".6",lw=.6)
-    ax.annotate("",(2,-.20),(1,-.20),arrowprops=dict(arrowstyle="<->",lw=.8))
-    ax.annotate("",(-.23,2),(-.23,1),arrowprops=dict(arrowstyle="<->",lw=.8))
-    ax.text(1.5,-.30,"$h_x$",ha="center",va="top")
-    ax.text(-.35,1.5,"$h_y$",ha="right",va="center")
-    ax.set(xlim=(-.7,4.1),ylim=(-.55,3.02))
-    fig.tight_layout(pad=.3)
+    fig, ax = plt.subplots(figsize=(5.9, 4.15))
+    ax.set_aspect(2.4/2.8)
+    ax.axis("off")
+    ax.add_patch(Rectangle((1,1),2,1,color=".95",zorder=0))
+    for i in range(5):
+        ax.plot([i,i],[0,3],color=".70",lw=.55,zorder=1)
+    for j in range(4):
+        ax.plot([0,4],[j,j],color=".70",lw=.55,zorder=1)
+    for i in (1,2):
+        ax.add_patch(Rectangle((i,1),1,1,fill=False,ec="black",lw=.95,zorder=2))
+    ax.plot([2,2],[1,2],color="black",lw=1.35,zorder=3)
+    ax.text(2,2.11,r"$e$",ha="center",va="bottom")
+    ax.plot([1.5,2.5],[1.5,1.5],"k--",lw=.7)
+    for x in (1.5,2.5):
+        ax.plot([x,x],[.5,2.5],"k--",lw=.7)
+        ax.plot([x]*3,[.5,1.5,2.5],"ko",ms=3.4,zorder=5)
+    ax.plot(2,1.5,"ko",ms=2.7,zorder=5)
+    ax.plot([1.875,1.875,2],[1.5,1.645,1.645],color="black",lw=.65)
+    ax.annotate("",xy=(2.37,1.5),xytext=(2,1.5),
+                arrowprops=dict(arrowstyle="-|>",lw=.95,color="black",shrinkA=0,shrinkB=0))
+    ax.text(2.185,1.69,r"$\vec{n}_{K,e}$",ha="center",va="bottom")
+    ax.text(1.18,1.84,r"$K$",ha="center",va="center")
+    ax.text(2.82,1.84,r"$L$",ha="center",va="center")
+    ax.text(1.44,1.32,r"$\vec{x}_K$",ha="right",va="top")
+    ax.text(2.59,1.32,r"$\vec{x}_L$",ha="left",va="top")
+    ax.text(2.10,1.22,r"$\vec{x}_e$",ha="left",va="center")
+    for x, i in ((1.5,"i"),(2.5,"i+1")):
+        ax.text(x,2.65,r"$\vec{x}_{"+i+r",j+1}$",ha="center",va="bottom")
+        ax.text(x,.35,r"$\vec{x}_{"+i+r",j-1}$",ha="center",va="top")
+    for x in (1,2):
+        ax.plot([x,x],[-.08,-.40],color=".65",lw=.55)
+    for y in (1,2):
+        ax.plot([-.40,-.08],[y,y],color=".65",lw=.55)
+    ax.annotate("",xy=(2,-.32),xytext=(1,-.32),
+                arrowprops=dict(arrowstyle="<->",color="black",lw=.75,shrinkA=0,shrinkB=0))
+    ax.annotate("",xy=(-.32,2),xytext=(-.32,1),
+                arrowprops=dict(arrowstyle="<->",color="black",lw=.75,shrinkA=0,shrinkB=0))
+    ax.text(1.5,-.45,r"$h_x$",ha="center",va="top")
+    ax.text(-.46,1.5,r"$h_y$",ha="right",va="center")
+    ax.set(xlim=(-.76,4.08),ylim=(-.70,3.05))
+    fig.subplots_adjust(left=.035,right=.985,bottom=.035,top=.985)
     return fig
 
 
@@ -201,6 +217,12 @@ def convergence(rows):
     return fig
 
 
+def subcaption(ax, text):
+    ax.annotate(text, xy=(.5,0), xycoords="axes fraction",
+                xytext=(0,-43), textcoords="offset points",
+                ha="center",va="top",annotation_clip=False)
+
+
 def axes_map(ax):
     ax.set(xlabel="$x$ (mm)",ylabel="$y$ (mm)",aspect="equal",
            xlim=(0,100),ylim=(0,60))
@@ -209,25 +231,27 @@ def axes_map(ax):
 
 
 def potential(s):
-    fig, axs=plt.subplots(1,2,figsize=(7.0,2.85),layout="constrained")
+    fig, axs=plt.subplots(1,2,figsize=(6.8,3.15),layout="constrained")
     for ax,z,title in zip(axs,(s["V"],s["U"]),("(a) Volumes finis","(b) Solution analytique")):
         im=ax.imshow(z,extent=(0,100,0,60),origin="lower",cmap="viridis",
                      vmin=0,vmax=V0,interpolation="nearest")
-        axes_map(ax); ax.set_title(title,fontsize=11)
+        axes_map(ax); subcaption(ax,title)
     fig.colorbar(im,ax=axs,label="$V$ (V)",shrink=.81,pad=.03)
     return fig
 
 
 def comparison(s):
     j=np.argmin(np.abs(s["y"]-H/2))
-    fig, axs=plt.subplots(1,2,figsize=(7.0,3.1),layout="constrained")
+    fig, axs=plt.subplots(1,2,figsize=(6.8,3.45),layout="constrained")
     x=s["x"]*1e3
     axs[0].plot(x,s["U"][j],color=".15",label="Analytique")
     axs[0].plot(x[::8],s["V"][j,::8],"o",mfc="white",mec=BLUE,ms=4,label="Volumes finis")
-    axs[0].set(xlabel="$x$ (mm)",ylabel="$V$ (V)",title="(a) Coupe à $y=%.2f$ mm"%(1e3*s["y"][j]))
+    axs[0].set(xlabel="$x$ (mm)",ylabel="$V$ (V)")
+    subcaption(axs[0],r"(a) Coupe à $y=%.2f$ mm"%(1e3*s["y"][j]))
     axs[0].legend(frameon=False,loc="lower center",fontsize=9)
     axs[1].plot(x,1e3*(s["V"][j]-s["U"][j]),color=RED)
-    axs[1].set(xlabel="$x$ (mm)",ylabel="$V_h-V$ (mV)",title="(b) Écart signé")
+    axs[1].set(xlabel="$x$ (mm)",ylabel="$V_h-V$ (mV)")
+    subcaption(axs[1],"(b) Écart signé")
     for ax in axs: ax.grid(lw=.5,alpha=.3); ax.set_xlim(0,100)
     return fig
 
@@ -236,14 +260,14 @@ def electric_field(s):
     ex,ey=s["Ex"],s["Ey"]
     ex0,ey0=field_exact(s["X"],s["Y"])
     vmax=np.max(np.hypot(ex0,ey0))/1e3
-    fig, axs=plt.subplots(1,2,figsize=(7.0,2.85),layout="constrained")
+    fig, axs=plt.subplots(1,2,figsize=(6.8,3.15),layout="constrained")
     for ax, a,b,title in zip(axs,(ex,ex0),(ey,ey0),("(a) Volumes finis","(b) Solution analytique")):
         im=ax.imshow(np.hypot(a,b)/1e3,extent=(0,100,0,60),origin="lower",
                      cmap="magma",norm=Normalize(0,vmax),interpolation="nearest")
         q=(slice(5,None,12),slice(5,None,16))
         ax.quiver(s["X"][q]*1e3,s["Y"][q]*1e3,a[q]/1e3,b[q]/1e3,
                   color="white",scale=28,width=.006,headwidth=3.3)
-        axes_map(ax); ax.set_title(title,fontsize=11)
+        axes_map(ax); subcaption(ax,title)
     fig.colorbar(im,ax=axs,label=r"$|\vec{E}|$ (kV/m)",shrink=.81,pad=.03)
     return fig
 
